@@ -1,0 +1,158 @@
+import { expect, test, type Page } from '@playwright/test'
+
+const signIn = async (page: Page, admin = false) => {
+  await page.locator('.login').click()
+  await page.getByRole('button', { name: admin ? '本地测试 · 管理员' : '本地测试 · 普通用户' }).click()
+  await expect(page.getByRole('button', { name: '用户菜单' })).toBeVisible()
+}
+
+async function logOut(page: Page) {
+  await page.getByRole('button', { name: '用户菜单' }).click()
+  await page.getByRole('button', { name: '退出登录' }).click()
+  await expect(page.locator('.login')).toBeVisible()
+}
+
+async function fillUpload(page: Page) {
+  await page.getByRole('button', { name: '投递盲盒档案' }).click()
+  await page.getByLabel('选择图片').setInputFiles('public/obsidian-star.webp')
+  await expect(page.getByAltText('本机预览')).toBeVisible()
+  await page.getByLabel('档案代号').fill('熔橙测试档案')
+  await page.getByLabel('档案说明').fill('来自本地的玻璃星')
+  await page.getByRole('button', { name: '抽象整活' }).click()
+}
+
+test('sealed upload, flag, guest taunt, explicit admin preview and moderation', async ({ page }, info) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  const media: string[] = []
+  page.on('request', request => {
+    if (request.url().includes('/api/media/')) media.push(request.url())
+  })
+  await page.goto('/')
+  await page.getByRole('button', { name: '投递盲盒档案' }).click()
+  await expect(page.getByRole('link', { name: '使用 GitHub 登录' })).toBeVisible()
+  await page.screenshot({ path: info.outputPath('auth.png') })
+  await page.keyboard.press('Escape')
+  await signIn(page)
+  await fillUpload(page)
+  await page.screenshot({ path: info.outputPath('upload.png') })
+  await page.getByRole('button', { name: '确认投递' }).click()
+  await expect(page.locator('.dossier.sealed')).toBeVisible()
+  await expect(page.getByText('已投 1 / 3 份')).toBeVisible()
+  await page.getByLabel('我的 Flag').fill('等到十万星，我来开盒')
+  await page.getByRole('button', { name: '立个 Flag' }).click()
+  await expect(page.getByText('等到十万星，我来开盒', { exact: true })).toBeVisible()
+  await logOut(page)
+  await page.getByRole('button', { name: '查看熔橙测试档案' }).click()
+  await expect(page.locator('.toast')).toContainText('想偷看')
+  await expect(page.locator('.remove')).toHaveCount(0)
+  expect(media).toHaveLength(0)
+
+  await signIn(page, true)
+  await page.getByRole('button', { name: 'ADMIN', exact: true }).click()
+  await page.getByRole('switch').click()
+  await expect(page.getByRole('switch')).toHaveAttribute('aria-checked', 'true')
+  await expect(page.getByRole('dialog').getByText('熔橙测试档案')).toBeVisible()
+  await page.screenshot({ path: info.outputPath('drawer.png') })
+  await page.getByRole('link', { name: '查看盲盒档案' }).click()
+  await expect(page.locator('.admin-warning')).toBeVisible()
+  const mediaImage = page.locator('.dossier-cover img')
+  await expect.poll(() => mediaImage.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0)
+  expect(media.every(path => path.endsWith('?preview=1'))).toBe(true)
+  await expect(page.locator('.like')).toBeDisabled()
+  await page.screenshot({ path: info.outputPath('admin-preview.png') })
+  await page.locator('.dossier .remove').click()
+  await page.getByRole('button', { name: '确认移除' }).click()
+  await expect(page.locator('.dossier')).toHaveCount(0)
+  await page.locator('.flag .remove').click()
+  await page.getByRole('button', { name: '确认移除' }).click()
+  await expect(page.locator('.flag')).toHaveCount(0)
+  await logOut(page)
+  await expect(page.locator('.admin-warning')).toHaveCount(0)
+})
+
+test('combos and pressure are persisted, including the 418 decoy', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: '戳一下小c' }).click({ clickCount: 3 })
+  await expect(page.locator('.combo')).toContainText('×3')
+  await page.getByRole('button', { name: '疯狂催更' }).click()
+  const teapot = page.waitForResponse(r => r.url().endsWith('/api/v1/secret-dress-leak') && r.status() === 418)
+  await page.getByRole('button', { name: 'Bypass 100K 偷看通道' }).click()
+  await teapot
+  await expect(page.getByRole('dialog')).toContainText('施压 +10')
+  await expect.poll(async () => (await (await page.request.get('/api/status')).json()).counters)
+    .toEqual({ avatar_pokes: 3, pressure_hits: 11 })
+  await page.keyboard.press('Escape')
+  await page.reload()
+  await expect(page.locator('.pressure-display strong')).toHaveText('11')
+  await expect(page.locator('.arena .card-foot b')).toHaveText('3')
+})
+
+test('mobile flag paging returns to the first page after the last flag is removed', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/')
+  await signIn(page)
+  const ids: string[] = []
+  try {
+    for (let i = 1; i <= 7; i++) {
+      const response = await page.request.post('/api/flags', { data: { content: `第 ${i} 面测试旗` } })
+      expect(response.status()).toBe(201)
+      ids.push((await response.json()).id)
+    }
+    await page.reload()
+    const controls = page.getByRole('navigation', { name: '签字墙分页' })
+    await expect(page.locator('.flag')).toHaveCount(6)
+    await expect(controls).toContainText('1 / 2')
+    await controls.getByRole('button', { name: '下一页' }).click()
+    await expect(page.locator('.flag')).toHaveCount(1)
+    await expect(controls).toContainText('2 / 2')
+    await page.locator('.flag .remove').click()
+    await page.getByRole('button', { name: '确认移除' }).click()
+    await expect(page.locator('.flag')).toHaveCount(6)
+    await expect(controls).toHaveCount(0)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390)
+  } finally {
+    await Promise.all(ids.map(id => page.request.delete('/api/flags/' + id)))
+  }
+})
+
+test.describe('previously reached 100K', () => {
+  test.use({ baseURL: 'http://127.0.0.1:8792' })
+
+  test('public images and reversible likes survive reload, a dip and logout', async ({ page }, info) => {
+    await page.goto('/')
+    await expect(page.locator('.celebration')).toBeVisible()
+    await expect(page.locator('.star-count')).toHaveText('99,999')
+    await signIn(page)
+    await fillUpload(page)
+    await page.getByRole('button', { name: '确认投递' }).click()
+    const item = page.locator('.dossier.revealed')
+    await expect(item).toHaveCount(1)
+    await expect(item.locator('.remove')).toHaveCount(0)
+    const media = await item.locator('img').first().getAttribute('src')
+    expect(media).toMatch(/^\/api\/media\/[\da-f-]+$/)
+    const vote = item.locator('.like')
+    await vote.click()
+    await expect(vote).toHaveAttribute('aria-pressed', 'true')
+    await expect(vote).toHaveText('1')
+    await page.reload()
+    await expect(vote).toHaveAttribute('aria-pressed', 'true')
+    await vote.click()
+    await expect(vote).toHaveAttribute('aria-pressed', 'false')
+    await expect(vote).toHaveText('0')
+    await logOut(page)
+    const response = await page.request.get(media!)
+    expect(response.status()).toBe(200)
+    expect(response.headers()['content-type']).toBe('image/webp')
+    expect(response.headers()['cache-control']).toBe('private, max-age=300')
+    await page.getByRole('button', { name: '查看熔橙测试档案' }).click()
+    await expect(page.locator('.lightbox img')).toBeVisible()
+    await page.keyboard.press('Escape')
+    await vote.click()
+    await expect(page.getByRole('dialog')).toContainText('登录 cchub')
+    await page.keyboard.press('Escape')
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.evaluate(() => window.scrollTo(0, 0))
+    await expect(page.locator('.celebration')).toBeInViewport()
+    await page.screenshot({ path: info.outputPath('opened.png') })
+  })
+})

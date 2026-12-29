@@ -1,0 +1,28 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "cchub",
+  "main": "src/worker/index.ts",
+  "compatibility_date": "2026-01-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": {
+    "directory": "./dist/client",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  },
+  "d1_databases": [{
+    "binding": "DB",
+    "database_name": "cchub-db",
+    "database_id": "REPLACE_WITH_D1_DATABASE_ID",
+    "migrations_dir": "migrations"
+  }],
+  "r2_buckets": [{ "binding": "VAULT", "bucket_name": "cchub-vault" }],
+  "triggers": { "crons": ["*/5 * * * *"] },
+  "vars": {
+    "TARGET_REPO": "ccch1mneyyy/dsh-Go",
+    "TARGET_USER": "ccch1mneyyy",
+    "SIDE_REPO": "ccch1mneyyy/dsh-TUI",
+    "UNLOCK_THRESHOLD": "100000",
+    "PROJECT_REPO": "cchub-org/cchub"
+  }
+}

@@ -1,0 +1,12 @@
+# Copy to .dev.vars for local development. Never commit filled-in credentials.
+# GitHub OAuth App, with callback at /api/auth/github/callback
+GITHUB_OAUTH_CLIENT_ID=
+GITHUB_OAUTH_CLIENT_SECRET=
+# Generate a fresh random secret of at least 32 bytes per environment.
+SESSION_SECRET=
+# Comma-separated GitHub logins. Leave blank to use only the mock admin locally.
+ADMIN_GITHUB_LOGINS=
+# Optional, read-only access to PUBLIC repository data only
+GITHUB_API_TOKEN=
+# Local testing only. Never configure this on a deployed Worker.
+DEV_MOCK_AUTH=false
