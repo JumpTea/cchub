@@ -15,7 +15,7 @@ export type Notice = (message: string, error?: boolean) => void
 
 export const initialStatus: HubStatus = {
   stars: BASELINE_STARS.target, threshold: 100000, source: 'fallback', updated_at: BASELINE_AT,
-  targetRepo: 'ccch1mneyyy/dsh-Go', sideRepo: 'ccch1mneyyy/dsh-TUI', projectRepo: 'cchub-org/cchub',
+  targetRepo: 'ccch1mneyyy/dsh-Go', sideRepo: 'ccch1mneyyy/dsh-TUI', projectRepo: 'JumpTea/cchub',
   unlocked: false, unlocked_at: null, breachLevel: 'normal',
   forecast: computeForecast({
     stars: BASELINE_STARS.target, snapshots: [], now: Date.now(), observedAt: BASELINE_AT, baselineOnly: true,

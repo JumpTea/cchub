@@ -1,4 +1,4 @@
-import type { D1Database, R2Bucket } from '@cloudflare/workers-types'
+import type { D1Database, KVNamespace, R2Bucket } from '@cloudflare/workers-types'
 import type { Context } from 'hono'
 import type { ImageType, Submission, User } from '../shared'
 export type { Activity, AdminOverview, AuthInfo, Contributors, Forecast, HubStatus, SubmissionList } from '../shared'
@@ -6,7 +6,8 @@ export type { Activity, AdminOverview, AuthInfo, Contributors, Forecast, HubStat
 export interface Env {
   ASSETS: { fetch(request: Request): Promise<Response> }
   DB: D1Database
-  VAULT: R2Bucket
+  VAULT?: R2Bucket
+  VAULT_KV?: KVNamespace
   TARGET_REPO: string
   TARGET_USER: string
   SIDE_REPO: string

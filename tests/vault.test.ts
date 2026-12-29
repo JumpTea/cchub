@@ -1,19 +1,94 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { recordStars, unlockedAt } from '../src/worker/github'
-import { fixture, png, schema, upload } from './fixtures'
+import { fixture, memoryKV, png, schema, upload } from './fixtures'
+
+let f: ReturnType<typeof fixture>
+let guest: string
+let admin: string
+beforeEach(async () => {
+  f = fixture()
+  guest = await f.login('user')
+  admin = await f.login('admin')
+})
+afterEach(() => f.db.close())
+
+async function expectPng(media: Response, cacheControl: string) {
+  expect(media.status).toBe(200)
+  expect(media.headers.get('Content-Type')).toBe('image/png')
+  expect(media.headers.get('Content-Length')).toBe(String(png.byteLength))
+  expect(media.headers.get('X-Content-Type-Options')).toBe('nosniff')
+  expect(media.headers.get('Content-Security-Policy')).toBe("default-src 'none'; sandbox")
+  expect(media.headers.get('Cross-Origin-Resource-Policy')).toBe('same-origin')
+  expect(media.headers.get('Cache-Control')).toBe(cacheControl)
+  expect(new Uint8Array(await media.arrayBuffer())).toEqual(png)
+}
+
+describe('private storage bindings', () => {
+  it('uploads, seals, previews and deletes private images in KV when R2 is absent', async () => {
+    const { namespace, entries } = memoryKV()
+    f.env.VAULT = undefined
+    f.env.VAULT_KV = namespace
+    const get = vi.spyOn(namespace, 'get')
+    const { id, status } = await f.submit(guest)
+    expect(status).toBe(201)
+    expect(entries.size).toBe(1)
+    const [key, entry] = entries.entries().next().value!
+    expect(entry.value).toBeInstanceOf(ArrayBuffer)
+    expect(entry.metadata).toEqual({ contentType: 'image/png', size: png.byteLength })
+
+    const list = await f.api('/api/submissions?preview=1', guest)
+    const body = await list.text()
+    expect(body).not.toMatch(/r2_key|mime_type|size_bytes|metadata|contentType|vault\/|\/api\/media/)
+    expect(JSON.parse(body).submissions).toMatchObject([{ id, locked: true, image_url: null }])
+    const url = `/api/media/${id}`
+    for (const [cookie, query] of [['', ''], [guest, '?preview=1'], [admin, '']] as const) {
+      const sealed = await f.api(url + query, cookie)
+      expect(sealed.status).toBe(403)
+      expect(sealed.headers.get('Cache-Control')).toBe('no-store')
+      expect(await sealed.json()).toMatchObject({ error: 'SEALED_UNTIL_100K' })
+    }
+    expect(get).not.toHaveBeenCalled()
+    await expectPng(await f.api(url + '?preview=1', admin), 'no-store')
+    expect(get).toHaveBeenCalledWith(key, 'arrayBuffer')
+    await recordStars(f.env, f.env.TARGET_REPO, 100000)
+    await expectPng(await f.api(url), 'private, max-age=300')
+    expect((await f.api(`/api/submissions/${id}`, admin, 'DELETE')).status).toBe(200)
+    expect(entries.size).toBe(0)
+    expect((await f.api(url)).status).toBe(404)
+  })
+
+  it('prefers R2 when both bindings are present', async () => {
+    const { namespace, entries } = memoryKV()
+    f.env.VAULT_KV = namespace
+    const { id } = await f.submit(guest)
+    expect(f.objects.size).toBe(1)
+    expect(entries.size).toBe(0)
+    await expectPng(await f.api(`/api/media/${id}?preview=1`, admin), 'no-store')
+    expect((await f.api(`/api/submissions/${id}`, guest, 'DELETE')).status).toBe(200)
+    expect(f.objects.size).toBe(0)
+  })
+
+  it('keeps media sealed and reports missing storage only for authorized operations', async () => {
+    const { id } = await f.submit(guest)
+    const other = await f.submit(admin)
+    f.env.VAULT = undefined
+    expect((await f.api(`/api/media/${id}`)).status).toBe(403)
+    expect((await f.api(`/api/submissions/${other.id}`, guest, 'DELETE')).status).toBe(403)
+    for (const res of [
+      await f.api('/api/submissions', guest, 'POST', upload()),
+      await f.api(`/api/media/${id}?preview=1`, admin),
+      await f.api(`/api/submissions/${id}`, guest, 'DELETE'),
+    ]) {
+      expect(res.status).toBe(503)
+      expect(await res.json()).toEqual({ error: 'HTTP_503', message: '私有存储未配置' })
+    }
+    expect((await f.api(`/api/media/${id}?preview=1`, admin)).status).toBe(404)
+  })
+})
 
 describe('private vault policy', () => {
-  let f: ReturnType<typeof fixture>
-  let guest: string
-  let admin: string
   let id: string
-  beforeEach(async () => {
-    f = fixture()
-    guest = await f.login('user')
-    admin = await f.login('admin')
-    id = (await f.submit(guest)).id
-  })
-  afterEach(() => f.db.close())
+  beforeEach(async () => { id = (await f.submit(guest)).id })
 
   it('is idempotently seeded, with no accidental unlock or reset', async () => {
     f.db.exec(schema)
@@ -41,7 +116,7 @@ describe('private vault policy', () => {
   })
 
   it('denies even unknown media IDs before accessing R2, including admin without opt-in', async () => {
-    const get = vi.spyOn(f.env.VAULT, 'get')
+    const get = vi.spyOn(f.env.VAULT!, 'get')
     for (const [cookie, query] of [['', ''], ['', '?preview=1'], [guest, ''], [guest, '?preview=1'], [admin, ''], [admin, '?preview=true']] as const) {
       const response = await f.api(`/api/media/${id}${query}`, cookie)
       expect(response.status).toBe(403)
@@ -58,12 +133,7 @@ describe('private vault policy', () => {
     const url = `/api/media/${id}?preview=1`
     const list = await f.api('/api/submissions?preview=1', admin)
     expect(await list.json()).toMatchObject({ unlocked: false, preview: true, submissions: [{ image_url: url, locked: false }] })
-    const media = await f.api(url, admin)
-    expect(media.status).toBe(200)
-    expect(media.headers.get('Content-Type')).toBe('image/png')
-    expect(media.headers.get('X-Content-Type-Options')).toBe('nosniff')
-    expect(media.headers.get('Cache-Control')).toBe('no-store')
-    expect(new Uint8Array(await media.arrayBuffer())).toEqual(png)
+    await expectPng(await f.api(url, admin), 'no-store')
     for (const cookie of [admin, guest]) {
       expect((await f.api(`/api/submissions/${id}/like?preview=1`, cookie, 'POST')).status).toBe(403)
     }
@@ -78,10 +148,7 @@ describe('private vault policy', () => {
     await recordStars(f.env, f.env.TARGET_REPO, 99999)
     f.db.exec(schema)
     expect(await unlockedAt(f.env)).toBe(at)
-    const response = await f.api(`/api/media/${id}`)
-    expect(response.status).toBe(200)
-    expect(response.headers.get('Cache-Control')).toBe('private, max-age=300')
-    expect(new Uint8Array(await response.arrayBuffer())).toEqual(png)
+    await expectPng(await f.api(`/api/media/${id}`), 'private, max-age=300')
     expect(await (await f.api('/api/submissions', guest)).json()).toMatchObject({
       unlocked: true, submissions: [{ locked: false, image_url: `/api/media/${id}`, can_delete: false }],
     })
@@ -131,7 +198,7 @@ describe('private vault policy', () => {
     expect((await f.api('/api/admin/overview', guest)).status).toBe(403)
     expect((await f.api('/api/admin/overview')).status).toBe(403)
     await recordStars(f.env, f.env.TARGET_REPO, 120000)
-    vi.spyOn(f.env.VAULT, 'delete').mockRejectedValueOnce(new Error('unavailable'))
+    vi.spyOn(f.env.VAULT!, 'delete').mockRejectedValueOnce(new Error('unavailable'))
     expect((await f.api(`/api/submissions/${id}`, admin, 'DELETE')).status).toBe(200)
     expect((await f.api(`/api/media/${id}?preview=1`, admin)).status).toBe(404)
     expect((await f.api(`/api/submissions/${id}/like`, guest, 'POST')).status).toBe(404)

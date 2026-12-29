@@ -9,7 +9,7 @@ describe('public distribution settings', () => {
       TARGET_USER: 'ccch1mneyyy',
       SIDE_REPO: 'ccch1mneyyy/dsh-TUI',
       UNLOCK_THRESHOLD: '100000',
-      PROJECT_REPO: 'cchub-org/cchub',
+      PROJECT_REPO: 'JumpTea/cchub',
     })
     expect(config).not.toHaveProperty('account_id')
     expect(config).not.toHaveProperty('env')

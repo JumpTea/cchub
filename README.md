@@ -34,7 +34,7 @@ React 19、TypeScript、Vite 与 Tailwind CSS v4 构建到 `dist/client`。单�
 | `src/worker/community.ts` | 公开签字墙、登录写入、匿名批量计数和返回 418 的彩蛋。 |
 | `migrations/0001_init.sql` | 可重复执行的建表及基线。没有预设的解锁时间、投稿或用户。 |
 
-**盲盒保护**　图片存放在[私有 R2](https://developers.cloudflare.com/r2/api/workers/workers-api-reference/)，使用与投稿 ID 无关的随机键。封存时列表的 `image_url` 固定为 `null`，没有原文件名、存储键或文件属性。直接请求 `/api/media/:id` 会在读取对象前得到 403。只有管理员明确附带 `?preview=1` 才能预览，响应不缓存，预览无法投票。F12 彩蛋只供娱乐。浏览器端没有可解密的封存图片。
+**盲盒保护**　私有媒体库优先使用 [R2](https://developers.cloudflare.com/r2/api/workers/workers-api-reference/)（`VAULT`），未绑定 `VAULT` 时自动使用私有 Workers KV（`VAULT_KV`，无需绑卡）。图片使用与投稿 ID 无关的随机键。封存时列表的 `image_url` 固定为 `null`，没有原文件名、存储键或文件属性。直接请求 `/api/media/:id` 会在读取对象前得到 403。只有管理员明确附带 `?preview=1` 才能预览，响应不缓存，预览无法投票。F12 彩蛋只供娱乐。浏览器端没有可解密的封存图片。
 
 **解锁规则**　达标观测与 `unlocked_at` 一起写入，已有时间不覆盖。掉星不会重新上锁。GitHub 不可用时优先返回缓存，没有缓存时使用 84,205 和 9,929 的参考值。`source` 区分 `live`、`cache`、`fallback`。参考值不写入实测历史，不触发解锁。手动刷新遵循同一缓存周期。
 
@@ -84,7 +84,7 @@ npx wrangler deploy --config wrangler.local.jsonc
 
 ### 参与贡献
 
-在 [cchub 项目](https://github.com/cchub-org/cchub) 提交小而明确的 PR，说明行为变化和验证方式。修改 UI 时附脱敏后的桌面与移动截图。GitHub 贡献者接口首次返回贡献后，墙面按缓存周期刷新。
+在 [cchub 项目](https://github.com/JumpTea/cchub) 提交小而明确的 PR，说明行为变化和验证方式。修改 UI 时附脱敏后的桌面与移动截图。GitHub 贡献者接口首次返回贡献后，墙面按缓存周期刷新。
 
 ```sh
 npm run typecheck
@@ -108,7 +108,7 @@ Copy `.dev.vars.example` to `.dev.vars` and set `DEV_MOCK_AUTH=true` for QA. Res
 
 ### Architecture and access control
 
-- React 19, TypeScript, Tailwind CSS v4 and Vite produce `dist/client`. One Hono Worker serves `/api/*` ahead of the SPA. D1 holds sessions' user profiles, votes, flags, counters, cached public data and observations. R2 holds private originals.
+- React 19, TypeScript, Tailwind CSS v4 and Vite produce `dist/client`. One Hono Worker serves `/api/*` ahead of the SPA. D1 holds sessions' user profiles, votes, flags, counters, cached public data and observations. The private media vault uses R2 (`VAULT`) when bound and automatically falls back to private Workers KV (`VAULT_KV`, no payment card required) when `VAULT` is unbound.
 - A five-minute scheduled handler samples both repositories. Star readings use 60-second stale-while-revalidate, events and contributors five minutes. GitHub calls time out after six seconds. Check `source` for live, cached or baseline readings. Only real target observations can set `unlocked_at`. A later drop cannot reverse it. The sprint needs two observations at least five minutes apart within 24 hours. The steady forecast uses repo creation. Times are shown in China Standard Time.
 - GitHub OAuth uses signed state, PKCE and a seven-day HMAC-SHA256 signed HttpOnly, SameSite=Lax cookie with Secure on HTTPS. Access tokens are discarded after profile lookup. Admin permissions are evaluated server-side.
 - Locked lists expose public copy and a null image URL. No file metadata or storage identifier is sent. The media endpoint denies access before any object lookup. Admin preview requires an authenticated admin and `?preview=1`, is never cached and cannot grant voting rights. The 418 decoy is a joke. D1 is authoritative for access.

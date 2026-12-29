@@ -1,6 +1,6 @@
 import { Hono } from 'hono'
 import { HTTPException } from 'hono/http-exception'
-import { IMAGE_TYPES, MAX_IMAGE_BYTES, MAX_SUBMISSIONS, type LikeResult } from '../shared'
+import { IMAGE_TYPES, MAX_IMAGE_BYTES, MAX_SUBMISSIONS, type ImageType, type LikeResult } from '../shared'
 import { currentUser, requireUser } from './auth'
 import { unlockedAt } from './github'
 import type { AdminOverview, ApiEnv, Env, SubmissionList, SubmissionRow } from './types'
@@ -11,6 +11,27 @@ const SEALED = {
   error: 'SEALED_UNTIL_100K', message: '还没到 100K 就想偷看小c女装？先去给 dsh-Go 点 Star！',
 }
 const full = { error: 'LIMIT_REACHED', message: '每人最多保留 3 份有效档案' }
+
+function privateStorage({ VAULT: r2, VAULT_KV: kv }: Env) {
+  if (r2) return {
+    put: (key: string, bytes: Uint8Array<ArrayBuffer>, mime: ImageType) =>
+      r2.put(key, bytes, { httpMetadata: { contentType: mime } }),
+    get: (key: string) => r2.get(key),
+    delete: (key: string) => r2.delete(key),
+  }
+  if (!kv) throw new HTTPException(503, { message: '私有存储未配置' })
+  return {
+    put(key: string, bytes: Uint8Array<ArrayBuffer>, mime: ImageType) {
+      const value = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength)
+      return kv.put(key, value, { metadata: { contentType: mime, size: bytes.byteLength } })
+    },
+    async get(key: string) {
+      const buf = await kv.get(key, 'arrayBuffer')
+      return buf === null ? null : { body: buf, size: buf.byteLength }
+    },
+    delete: (key: string) => kv.delete(key),
+  }
+}
 
 function activeCount(env: Env, id: string) {
   return env.DB.prepare("SELECT COUNT(*) AS n FROM submissions WHERE user_github_id=? AND status='active'")
@@ -70,7 +91,8 @@ vault.post('/submissions', async c => {
   const mime = validateImage(bytes, image.type)
   const id = crypto.randomUUID()
   const key = `vault/${crypto.randomUUID()}.${EXTENSIONS[mime]}`
-  await c.env.VAULT.put(key, bytes, { httpMetadata: { contentType: mime } })
+  const storage = privateStorage(c.env)
+  await storage.put(key, bytes, mime)
 
   // The early count saves upload work. This conditional write, serialized by
   // SQLite, is the actual limit even when several requests race for slot 3.
@@ -84,10 +106,10 @@ vault.post('/submissions', async c => {
         bytes.byteLength, new Date().toISOString(), user.github_id, MAX_SUBMISSIONS).first()
     if (inserted) return c.json({ id }, 201)
   } catch (error) {
-    await c.env.VAULT.delete(key).catch(() => {})
+    await storage.delete(key).catch(() => {})
     throw error
   }
-  await c.env.VAULT.delete(key).catch(() => {})
+  await storage.delete(key).catch(() => {})
   return c.json(full, 409)
 })
 
@@ -96,13 +118,13 @@ vault.delete('/submissions/:id', async c => {
   if (!user.isAdmin && await unlockedAt(c.env)) {
     throw new HTTPException(403, { message: '解锁后的档案只能由管理员移除' })
   }
-  // Hide first. A failed R2 cleanup must never make a moderated image readable.
+  // Hide first. Missing storage or failed cleanup must never make a moderated image readable.
   const row = await c.env.DB.prepare(`UPDATE submissions SET status='hidden'
     WHERE id=? AND status='active' AND (?=1 OR (user_github_id=? AND
       NOT EXISTS (SELECT 1 FROM app_state WHERE key='unlocked_at'))) RETURNING r2_key`)
     .bind(c.req.param('id'), Number(user.isAdmin), user.github_id).first<{ r2_key: string }>()
   if (!row) throw new HTTPException(403, { message: '无权移除这份档案，或档案已移除' })
-  await c.env.VAULT.delete(row.r2_key).catch(() => {})
+  await privateStorage(c.env).delete(row.r2_key).catch(() => {})
   return c.json({ ok: true })
 })
 
@@ -115,9 +137,9 @@ vault.get('/media/:id', async c => {
   const row = await c.env.DB.prepare("SELECT r2_key, mime_type FROM submissions WHERE id=? AND status='active'")
     .bind(c.req.param('id')).first<Pick<SubmissionRow, 'r2_key' | 'mime_type'>>()
   if (!row || !IMAGE_TYPES.includes(row.mime_type)) return c.notFound()
-  const file = await c.env.VAULT.get(row.r2_key)
+  const file = await privateStorage(c.env).get(row.r2_key)
   if (!file) return c.notFound()
-  return new Response(file.body as unknown as ReadableStream<Uint8Array>, {
+  return new Response(file.body as BodyInit, {
     headers: {
       'Content-Type': row.mime_type,
       'Content-Length': String(file.size),

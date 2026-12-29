@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { DatabaseSync, type SQLInputValue } from 'node:sqlite'
+import type { KVNamespace, KVNamespacePutOptions } from '@cloudflare/workers-types'
 import { app } from '../src/worker'
 import type { Env } from '../src/worker/types'
 
@@ -21,6 +22,21 @@ class Statement {
   }
   async run() { return this.execute() }
   async all() { return this.execute() }
+}
+
+export function memoryKV() {
+  const entries = new Map<string, { value: ArrayBuffer; metadata: unknown }>()
+  const namespace = {
+    async put(key: string, value: ArrayBuffer, options?: KVNamespacePutOptions) {
+      entries.set(key, { value: value.slice(0), metadata: options?.metadata })
+    },
+    async get(key: string, type: string) {
+      if (type !== 'arrayBuffer') throw new TypeError('Expected an arrayBuffer read')
+      return entries.get(key)?.value.slice(0) ?? null
+    },
+    async delete(key: string) { entries.delete(key) },
+  } as unknown as KVNamespace
+  return { namespace, entries }
 }
 
 export function fixture() {
