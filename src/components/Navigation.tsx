@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { ArrowUpRight, Check, ChevronDown, CodeXml, LogOut, Orbit, Shield, Spotlight, UsersRound, Waves } from 'lucide-react'
+import { ArrowUpRight, Check, ChevronDown, CodeXml, LogOut, Orbit, PartyPopper, Shield, Spotlight, UsersRound, Waves } from 'lucide-react'
 import { errorText, post, repoUrl, useFeed, type Notice } from '../lib'
 import type { AdminOverview, AuthInfo, User } from '../shared'
 import type { BackgroundMode } from './DynamicBackground'
@@ -88,7 +88,7 @@ export function AuthModal({ dev, onLogin, close }: { dev: boolean; onLogin: (me:
     }
   }
   return <Modal title="登录 cchub" label="IDENTITY CHECK" close={close} busy={busy} variant="auth-modal">
-    <p className="note">用 GitHub 身份投递盲盒、立 Flag，解锁后还能为喜欢的作品投票。</p>
+    <p className="note">用 GitHub 登录，给小c塞女装投稿、去留言墙整活，100K 开奖后还能点赞排榜。</p>
     <a className="primary w-full" href="/api/auth/github/login"><GitHub size={19} />使用 GitHub 登录 <ArrowUpRight size={16}/></a>
     {dev && <div className="dev-login">
       <button className="secondary" disabled={busy} onClick={() => local('user')}>本地测试 · 普通用户</button>
@@ -98,10 +98,11 @@ export function AuthModal({ dev, onLogin, close }: { dev: boolean; onLogin: (me:
   </Modal>
 }
 
-export function AdminDrawer({ close, preview, toggle, unlocked, changed, notify }: {
+export function AdminDrawer({ close, preview, toggle, onPreviewTuiCelebration, unlocked, changed, notify }: {
   close: () => void
   preview: boolean
   toggle: (value: boolean) => void
+  onPreviewTuiCelebration: () => void
   unlocked: boolean
   changed: () => void
   notify: Notice
@@ -109,19 +110,22 @@ export function AdminDrawer({ close, preview, toggle, unlocked, changed, notify 
   const { data, failed, refresh } = useFeed<AdminOverview>('/admin/overview')
   return <Modal title="管理控制台" label="ADMIN / CCHUB" close={close} variant="drawer">
     <div className="preview-toggle">
-      <div><strong>100K 解锁态预览模式</strong><p>{unlocked ? '盲盒已永久解锁' : '仅自己可见，不会提前开放投票。'}</p></div>
+      <div><strong>100K 解锁态预览模式</strong><p>{unlocked ? '小c 女装投稿已永久开奖' : '仅自己可见，不会提前开放点赞。'}</p></div>
       <button type="button" role="switch" aria-checked={preview} disabled={unlocked} aria-label="100K 解锁态预览模式"
         onClick={() => toggle(!preview)}><i /></button>
     </div>
-    <a href="#vault" className="secondary w-full" onClick={close}>查看盲盒档案 <ArrowUpRight size={16} /></a>
+    <button className="secondary w-full tui-preview" type="button" onClick={() => { close(); onPreviewTuiCelebration() }}>
+      <PartyPopper size={16} />预览 dsh-TUI 破万庆祝
+    </button>
+    <a href="#vault" className="secondary w-full" onClick={close}>查看女装投稿 <ArrowUpRight size={16} /></a>
     {data ? <>
       <dl className="admin-stats">
         <div><dt>用户</dt><dd>{data.stats.users}</dd></div>
-        <div><dt>有效档案</dt><dd>{data.stats.active}</dd></div>
+        <div><dt>有效投稿</dt><dd>{data.stats.active}</dd></div>
         <div><dt>已隐藏</dt><dd>{data.stats.hidden}</dd></div>
-        <div><dt>Flag</dt><dd>{data.stats.flags}</dd></div>
+        <div><dt>留言</dt><dd>{data.stats.flags}</dd></div>
       </dl>
-      <h3>档案管理</h3>
+      <h3>投稿管理</h3>
       {data.submissions.map(item => <div key={item.id} className="moderation-item">
         <div>
           <b>{item.codename}</b>

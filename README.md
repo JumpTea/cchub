@@ -4,7 +4,9 @@
 
 ## 中文
 
-**一起围观 [dsh-Go](https://github.com/ccch1mneyyy/dsh-Go) 冲刺 100,000 Stars。** 戳头像、催更、立 Flag、投递盲盒。首次达标后永久开盒，按点赞数排榜。[dsh-TUI](https://github.com/ccch1mneyyy/dsh-TUI) 有独立的破万彩蛋。
+**一起围观 [dsh-Go](https://github.com/ccch1mneyyy/dsh-Go) 冲刺 100,000 Stars。** 戳戳小c、催更，登录后可以去「留言墙」整活，还能去「小c 女装征集处」塞一张照片。首次达标后永久开奖，全站点赞实时排榜。
+
+在互动实验室下方的「[dsh-TUI](https://github.com/ccch1mneyyy/dsh-TUI) 破万冲刺」横卡上，像素鲸鱼随星数游向 10,000 Stars。通过 18+ 门禁后，实测或缓存星数达标时，鲸鱼会带着全屏烟花和金色彩屑登场。浏览器会记住这次庆祝，之后可在卡片上重放。管理员可提前预览，不会消耗首次庆祝机会。开启减少动态效果时仅显示静态横幅。
 
 ### 本地启动
 
@@ -30,19 +32,19 @@ React 19、TypeScript、Vite 与 Tailwind CSS v4 构建到 `dist/client`。单�
 | `src/worker/github.ts` | GitHub REST，6 秒超时。星数缓存 60 秒，公开活动及贡献者缓存 5 分钟。过期时先给旧值再刷新。[Cron](https://developers.cloudflare.com/workers/configuration/cron-triggers/) 每 5 分钟主动采样。 |
 | `src/worker/forecast.ts` | 冲刺速度取最近 24 小时首尾观测的净增量，间隔不足 5 分钟时预热。稳态速度从 2026-10-25 的创建时间起算。曲线最多展示 24 个点。时间按北京时间显示。 |
 | `src/worker/auth.ts` | [GitHub OAuth](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/authorizing-oauth-apps) 使用签名 state 和 PKCE。七天会话由 HMAC-SHA256 签名，Cookie 设置 HttpOnly 和 SameSite=Lax，HTTPS 下加 Secure。授权令牌只用于读取当前用户。 |
-| `src/worker/vault.ts` | [D1 事务](https://developers.cloudflare.com/d1/worker-api/d1-database/#batch) 保存达标时刻和点赞变化。每人最多 3 份有效档案，封存期可自行移除。管理员可随时隐藏并尝试删除原件。 |
-| `src/worker/community.ts` | 公开签字墙、登录写入、匿名批量计数和返回 418 的彩蛋。 |
+| `src/worker/vault.ts` | [D1 事务](https://developers.cloudflare.com/d1/worker-api/d1-database/#batch) 保存达标时刻和点赞变化。每人最多 3 张有效投稿，开奖前可自行移除。管理员可随时隐藏并尝试删除原件。 |
+| `src/worker/community.ts` | 公开留言墙、登录后留言、匿名批量计数和返回 418 的彩蛋。 |
 | `migrations/0001_init.sql` | 可重复执行的建表及基线。没有预设的解锁时间、投稿或用户。 |
 
-**盲盒保护**　私有媒体库优先使用 [R2](https://developers.cloudflare.com/r2/api/workers/workers-api-reference/)（`VAULT`），未绑定 `VAULT` 时自动使用私有 Workers KV（`VAULT_KV`，无需绑卡）。图片使用与投稿 ID 无关的随机键。封存时列表的 `image_url` 固定为 `null`，没有原文件名、存储键或文件属性。直接请求 `/api/media/:id` 会在读取对象前得到 403。只有管理员明确附带 `?preview=1` 才能预览，响应不缓存，预览无法投票。F12 彩蛋只供娱乐。浏览器端没有可解密的封存图片。
+**投稿照片保护**　私有媒体库优先使用 [R2](https://developers.cloudflare.com/r2/api/workers/workers-api-reference/)（`VAULT`），未绑定 `VAULT` 时自动使用私有 Workers KV（`VAULT_KV`，无需绑卡）。图片使用与投稿 ID 无关的随机键。开奖前列表的 `image_url` 固定为 `null`，没有原文件名、存储键或文件属性。直接请求 `/api/media/:id` 会在读取对象前得到 403。只有管理员明确附带 `?preview=1` 才能预览，响应不缓存，预览无法点赞。F12 彩蛋只供娱乐。浏览器端没有可解密的封存图片。
 
 **解锁规则**　达标观测与 `unlocked_at` 一起写入，已有时间不覆盖。掉星不会重新上锁。GitHub 不可用时优先返回缓存，没有缓存时使用 84,205 和 9,929 的参考值。`source` 区分 `live`、`cache`、`fallback`。参考值不写入实测历史，不触发解锁。手动刷新遵循同一缓存周期。
 
-**社区列表**　`GET /api/submissions` 和 `GET /api/flags` 默认返回完整列表，支持 `limit`（每页 1 到 100 条）和从 0 开始的 `offset`。网页每页显示 8 份档案或 6 条 Flag。`total` 与投稿数 `mine` 始终按全部有效记录统计。
+**社区列表**　`GET /api/submissions` 和 `GET /api/flags` 默认返回完整列表，支持 `limit`（每页 1 到 100 条）和从 0 开始的 `offset`。网页每页显示 8 张投稿或 6 条留言。`total` 与投稿数 `mine` 始终按全部有效记录统计。
 
 **贡献者墙**　Worker 根据 [GitHub 的分页响应](https://docs.github.com/en/rest/using-the-rest-api/using-pagination-in-the-rest-api)读取最多 5 页、每页 100 条，所有请求共用 6 秒。仅展示[贡献者接口](https://docs.github.com/en/rest/repos/repos#list-repository-contributors)已关联账号的公开记录，每屏 12 人。GitHub 端更新可能有延迟。刷新确认仓库已私有化、消失或变空后，会清除旧名单。
 
-**投稿须知**　只投递有权分享且经相关人员同意的图片。仅收 JPEG、PNG、GIF、WebP，最大 8 MiB，校验 MIME 和文件头。图片按原字节保存，投稿前应去掉位置和其他隐私元数据。代号、说明、风格、账号和头像会立即展示。公开后浏览器可私下缓存 5 分钟，已保存的副本无法召回。
+**投稿须知**　只上传有权分享且经相关人员同意的图片。仅收 JPEG、PNG、GIF、WebP，最大 8 MiB，校验 MIME 和文件头。图片按原字节保存，投稿前应去掉位置和其他隐私元数据。名字、整活文案、风格、账号和头像会立即展示。公开后浏览器可私下缓存 5 分钟，已保存的副本无法召回。
 
 ### 部署到 Cloudflare
 
@@ -80,7 +82,7 @@ npx wrangler secret put ADMIN_GITHUB_LOGINS --config wrangler.local.jsonc
 npx wrangler deploy --config wrangler.local.jsonc
 ```
 
-4. 可选令牌使用同样的 `secret put` 命令。检查 `/api/auth/me` 中 `devMockEnabled` 为 `false`，确认 OAuth 回调、底层桶私有、未达标拒绝读图、定时快照及管理员权限。公开运营时建议按流量为匿名互动、投递和评论配置限流，定期核对隐藏档案的对象清理结果。勿为 `/api/*` 设置强制公共缓存。
+4. 可选令牌使用同样的 `secret put` 命令。检查 `/api/auth/me` 中 `devMockEnabled` 为 `false`，确认 OAuth 回调、底层桶私有、未达标拒绝读图、定时快照及管理员权限。公开运营时建议按流量为匿名互动、投稿和评论配置限流，定期核对隐藏投稿的对象清理结果。勿为 `/api/*` 设置强制公共缓存。
 
 ### 参与贡献
 
@@ -98,7 +100,9 @@ Vitest 在内存 SQLite 上运行真实迁移并模拟 D1/R2。Playwright 另起
 
 ## English
 
-**cchub** tracks the [dsh-Go](https://github.com/ccch1mneyyy/dsh-Go) sprint to 100,000 stars. Visitors can tap the avatar or the pressure button. Signed-in users can post pledges and up to three active image submissions. At the first verified crossing the sealed collection becomes a public, vote-ranked gallery. The [dsh-TUI](https://github.com/ccch1mneyyy/dsh-TUI) whale has its own 10,000-star goal.
+**cchub** tracks the [dsh-Go](https://github.com/ccch1mneyyy/dsh-Go) sprint to 100,000 stars. Visitors can tap the avatar or the pressure button. Signed-in users can post on the message wall and keep up to three active outfit submissions. At the first verified crossing, the photos become public and likes determine the rankings.
+
+The [dsh-TUI](https://github.com/ccch1mneyyy/dsh-TUI) pixel whale celebrates 10,000 stars with fireworks and gold confetti. The celebration plays once per browser after the entry gate and can be replayed from the progress card. Admin previews leave that first play intact. Reduced motion keeps the banner static.
 
 ### Run locally
 
@@ -108,12 +112,12 @@ Copy `.dev.vars.example` to `.dev.vars` and set `DEV_MOCK_AUTH=true` for QA. Res
 
 ### Architecture and access control
 
-- React 19, TypeScript, Tailwind CSS v4 and Vite produce `dist/client`. One Hono Worker serves `/api/*` ahead of the SPA. D1 holds sessions' user profiles, votes, flags, counters, cached public data and observations. The private media vault uses R2 (`VAULT`) when bound and automatically falls back to private Workers KV (`VAULT_KV`, no payment card required) when `VAULT` is unbound.
+- React 19, TypeScript, Tailwind CSS v4 and Vite produce `dist/client`. One Hono Worker serves `/api/*` ahead of the SPA. D1 holds sessions' user profiles, votes, messages (`flags`), counters, cached public data and observations. The private media vault uses R2 (`VAULT`) when bound and automatically falls back to private Workers KV (`VAULT_KV`, no payment card required) when `VAULT` is unbound.
 - A five-minute scheduled handler samples both repositories. Star readings use 60-second stale-while-revalidate, events and contributors five minutes. GitHub calls time out after six seconds. Check `source` for live, cached or baseline readings. Only real target observations can set `unlocked_at`. A later drop cannot reverse it. The sprint needs two observations at least five minutes apart within 24 hours. The steady forecast uses repo creation. Times are shown in China Standard Time.
 - GitHub OAuth uses signed state, PKCE and a seven-day HMAC-SHA256 signed HttpOnly, SameSite=Lax cookie with Secure on HTTPS. Access tokens are discarded after profile lookup. Admin permissions are evaluated server-side.
 - Locked lists expose public copy and a null image URL. No file metadata or storage identifier is sent. The media endpoint denies access before any object lookup. Admin preview requires an authenticated admin and `?preview=1`, is never cached and cannot grant voting rights. The 418 decoy is a joke. D1 is authoritative for access.
-- `GET /api/submissions` and `GET /api/flags` return full lists by default. Pass `limit` (1–100) and a zero-based `offset` for pages. The UI requests eight submissions or six flags per page. Totals and per-user counts span all pages.
-- The wall reads up to five [GitHub contributor pages](https://docs.github.com/en/rest/repos/repos#list-repository-contributors) of 100 entries within a shared six-second timeout. It displays 12 public profiles per page. GitHub's own cache can delay updates. A refresh reporting a private, missing or empty repository clears the list.
+- `GET /api/submissions` and `GET /api/flags` return full lists by default. Pass `limit` (1–100) and a zero-based `offset` for pages. The UI requests eight submissions or six messages per page. Totals and per-user counts span all pages.
+- The contributor wall reads up to five [GitHub contributor pages](https://docs.github.com/en/rest/repos/repos#list-repository-contributors) of 100 entries within a shared six-second timeout. It displays 12 public profiles per page. GitHub's own cache can delay updates. A refresh reporting a private, missing or empty repository clears the list.
 - JPEG, PNG, GIF and WebP only, with matching signatures and MIME types up to 8 MiB. Upload only consented works you have rights to share. Strip metadata before uploading. Originals are preserved. Moderation immediately hides the row and attempts object deletion. Previously downloaded copies can persist.
 
 ### Deploy and contribute

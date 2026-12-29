@@ -42,7 +42,7 @@ function Reactor({ status }: { status: HubStatus }) {
   const progress = unlocked ? 100 : Math.min(100, Math.max(0, forecast.progressPct))
   return <div className="reactor" id="reactor" style={{ '--progress': `${progress}%` } as CSSProperties}>
     <div className="reactor-meta">
-      {unlocked ? <span className="unlocked"><LockKeyholeOpen size={17} /> 100K 达成！盲盒已永久解锁</span>
+      {unlocked ? <span className="unlocked"><LockKeyholeOpen size={17} /> 100K 达成！小c 女装投稿已永久开奖</span>
         : <span><LockKeyhole size={16} strokeWidth={2.2} /> 距离解锁还差 <b>{number(forecast.remaining)}</b> 颗 Star</span>}
       <strong>{forecast.progressPct.toFixed(forecast.progressPct > 99.99 && forecast.progressPct < 100 ? 3 : 2)}<small>%</small></strong>
     </div>
@@ -156,11 +156,12 @@ export function Hero({ status }: { status: HubStatus }) {
         </div>
       </div>
       <Reactor status={status} />
-      {unlocked && <a href="#vault" className="celebration"><Check size={20} /> 封印解除，去看女装排行榜 <ArrowUpRight size={18} />
+      {unlocked && <a href="#vault" className="celebration"><Check size={20} /> 100K 已破，冲去看小c女装排行榜 <ArrowUpRight size={18} />
         {sparks.map((style, i) => <i key={i} style={{ ...style, left: `${(i * 47) % 100}%` }} />)}
       </a>}
     </div>
     <div className="forecast panel">
+      <h2 className="sr-only">Star 增长预测</h2>
       <Pace estimate={f.sprint} sprint />
       <Trajectory points={f.trajectory} recent={f.sprint.starsPerDay !== null} />
       <Pace estimate={f.steady} />

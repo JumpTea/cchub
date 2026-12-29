@@ -35,7 +35,7 @@ community.delete('/flags/:id', async c => {
   const user = await requireUser(c)
   const deleted = await c.env.DB.prepare('DELETE FROM flags WHERE id=? AND (user_github_id=? OR ?=1) RETURNING id')
     .bind(c.req.param('id'), user.github_id, Number(user.isAdmin)).first()
-  if (!deleted) throw new HTTPException(403, { message: '无权拔掉这面 Flag，或它已经倒了' })
+  if (!deleted) throw new HTTPException(403, { message: '无权删除这条留言，或它已被移除' })
   return c.json({ ok: true })
 })
 

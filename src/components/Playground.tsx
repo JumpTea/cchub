@@ -1,8 +1,9 @@
-import { useRef, useState, type MouseEvent } from 'react'
-import { ArrowUpRight, ChevronRight, CircleCheck, Flame, Gauge, LockKeyhole, Map, Radio, RefreshCw, Star, Zap } from 'lucide-react'
+import { useId, useRef, useState, type MouseEvent } from 'react'
+import { ArrowUpRight, Flame, Gauge, Radio, RefreshCw, RotateCcw, Star, Zap } from 'lucide-react'
 import { number, reduced, repoUrl, shockwave, time, useFeed } from '../lib'
 import type { Activity, HubStatus } from '../shared'
 import { AvatarArena } from './AvatarArena'
+import { PixelWhale } from './PixelWhale'
 import { GitHub, SectionTitle } from './UI'
 
 function Radar({ target }: { target: string }) {
@@ -61,49 +62,33 @@ function Pressure({ count, hit }: { count: number; hit: () => void }) {
   </article>
 }
 
-function PixelWhale() {
-  return <svg className="whale" width="52" height="34" viewBox="0 0 26 17" shapeRendering="crispEdges" aria-label="像素鲸鱼" role="img">
-    <g className="spout" fill="#ffb830">
-      <path d="M13 1h2v1h1v1h-2V2h-1zm4 1h1V1h2v1h-1v1h-2zM16 3h1v2h-1z"/>
-    </g>
-    <g className="whale-tail" fill="#ff9900"><path d="M0 6h3v1h2V5h2v4H6v1H5v1H3V9H1V8H0z"/></g>
-    <path fill="#ff9900" d="M4 10h5V8h2V7h2V6h7v1h2v1h1v1h1v5h-2v1h-3v1H9v-1H7v-1H5v-2H4z"/>
-    <path fill="#ffe3aa" d="M9 13h4v1h7v-1h4v1h-2v1h-3v1H9v-1H7v-1H6v-1z"/>
-    <path fill="#171007" d="M19 9h2v2h-2zM22 12h2v1h-2z" />
-    <path fill="#ffd17b" d="M13 7h4v1h-4zM11 8h2v1h-2z" />
-    <path fill="#de6800" d="M11 12h4v1h-1v1h-3z"/>
-  </svg>
-}
-
-function Roadmap({ status }: { status: HubStatus }) {
-  const { side, unlocked, sideRepo } = status
-  const stages = [
-    { title: '100K 女装协议', state: unlocked ? '已达成' : '进行中' },
-    { title: '神秘企划', state: unlocked ? '待公布' : '待解锁' },
-    { title: '终极协议', state: '机密' },
-  ]
-  return <div className="below-lab">
-    <article className="panel roadmap">
-      <h3><Map />整活路线图</h3>
-      <ol>{stages.map((item, index) => <li key={item.title}>
-        <div><span className="mono">ACT 0{index + 1}</span> <span className="stage-label">
-          {index === 0 ? unlocked ? <CircleCheck size={12} /> : <i className="dot" /> : <LockKeyhole size={11} />}{item.state}</span></div>
-        <b>{item.title}</b>
-        {index !== 2 && <ChevronRight size={16} className="connector" />}
-      </li>)}</ol>
-    </article>
-    <article className="panel side-track">
-      <h3><Star />破万彩蛋
-        <a href={repoUrl(sideRepo)} target="_blank" rel="noreferrer">{sideRepo.split('/')[1]} <ArrowUpRight size={14}/></a>
-      </h3>
-      <div className="side-value"><strong>{number(side.stars)}</strong> / {number(side.target)}
-        <span>{side.stars >= side.target ? '彩蛋达成！' : `${side.progressPct.toFixed(2)}%`}</span>
+function SideTrack({ status, onCelebrateTui }: Pick<PlaygroundProps, 'status' | 'onCelebrateTui'>) {
+  const { side, sideRepo } = status
+  const repoId = useId()
+  const reached = side.stars >= side.target
+  return <article className="panel side-track">
+    <div className="side-heading">
+      <h3><Star />dsh-TUI 破万冲刺</h3>
+      <div className="side-value">
+        <div><strong>{number(side.stars)}</strong> / {number(side.target)}</div>
+        {reached ? <span>已破万！</span> : <span className="mono">{side.progressPct.toFixed(2)}%</span>}
       </div>
-      <div className="whale-sea" aria-label={`${sideRepo} 进度`} title={`${sideRepo} · ${time(side.updated_at)}`}>
-        <div style={{ width: `${Math.min(side.progressPct, 100)}%` }}><PixelWhale /></div>
+      <div className="side-actions">
+        {reached && <button type="button" className="tui-replay" onClick={onCelebrateTui}>
+          <RotateCcw size={13} />重放庆祝
+        </button>}
+        <a id={repoId} href={repoUrl(sideRepo)} target="_blank" rel="noreferrer"
+          aria-label={`打开 ${sideRepo} 仓库`} aria-labelledby={`${repoId}-label ${repoId}`}>
+          <span id={`${repoId}-label`}>GitHub</span> <ArrowUpRight size={14} />
+        </a>
       </div>
-    </article>
-  </div>
+    </div>
+    <div className="whale-sea" role="progressbar" aria-label={`${sideRepo} 进度`} title={`${sideRepo} · ${time(side.updated_at)}`}
+      aria-valuenow={Math.min(side.stars, side.target)} aria-valuemax={side.target}
+      aria-valuetext={`${number(side.stars)} / ${number(side.target)} Stars`}>
+      <div style={{ width: `${Math.min(side.progressPct, 100)}%` }}><PixelWhale /></div>
+    </div>
+  </article>
 }
 
 interface PlaygroundProps {
@@ -111,10 +96,11 @@ interface PlaygroundProps {
   pressure: { count: number; hit: () => void }
   poke: { count: number; hit: () => void }
   refresh: () => Promise<unknown>
+  onCelebrateTui: () => void
   failed: boolean
 }
 
-export function Playground({ status, poke, pressure, refresh, failed }: PlaygroundProps) {
+export function Playground({ status, poke, pressure, refresh, onCelebrateTui, failed }: PlaygroundProps) {
   const [busy, setBusy] = useState(false)
   const label = failed ? '连接中断' : { fallback: '基准数据', cache: '缓存数据', live: '实时数据' }[status.source]
   return <section className="block-section playground" id="playground">
@@ -130,6 +116,6 @@ export function Playground({ status, poke, pressure, refresh, failed }: Playgrou
       <Radar target={status.targetRepo} />
       <Pressure count={pressure.count} hit={pressure.hit} />
     </div>
-    <Roadmap status={status} />
+    <SideTrack status={status} onCelebrateTui={onCelebrateTui} />
   </section>
 }

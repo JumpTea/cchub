@@ -25,14 +25,14 @@ export function validateImage(bytes: Uint8Array, mime: string): ImageType {
 
 export function validateStyleTag(value: unknown): StyleTag {
   const tag = STYLE_TAGS.find(tag => tag === value)
-  if (!tag) throw new HTTPException(400, { message: '请选择有效的风格标签' })
+  if (!tag) throw new HTTPException(400, { message: '请选择有效的风格' })
   return tag
 }
 
 const fields = {
-  codename: { label: '代号', max: 32 },
-  caption: { label: '档案说明', max: 120 },
-  content: { label: 'Flag', max: 140 },
+  codename: { label: '名字', max: 32 },
+  caption: { label: '整活文案', max: 120 },
+  content: { label: '留言', max: 140 },
 }
 
 export function cleanText(field: keyof typeof fields, input: unknown) {

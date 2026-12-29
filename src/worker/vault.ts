@@ -10,7 +10,7 @@ export const vault = new Hono<ApiEnv>()
 const SEALED = {
   error: 'SEALED_UNTIL_100K', message: '还没到 100K 就想偷看小c女装？先去给 dsh-Go 点 Star！',
 }
-const full = { error: 'LIMIT_REACHED', message: '每人最多保留 3 份有效档案' }
+const full = { error: 'LIMIT_REACHED', message: '每人最多保留 3 条有效投稿' }
 
 function privateStorage({ VAULT: r2, VAULT_KV: kv }: Env) {
   if (r2) return {
@@ -116,14 +116,14 @@ vault.post('/submissions', async c => {
 vault.delete('/submissions/:id', async c => {
   const user = await requireUser(c)
   if (!user.isAdmin && await unlockedAt(c.env)) {
-    throw new HTTPException(403, { message: '解锁后的档案只能由管理员移除' })
+    throw new HTTPException(403, { message: '开奖后的投稿只能由管理员移除' })
   }
   // Hide first. Missing storage or failed cleanup must never make a moderated image readable.
   const row = await c.env.DB.prepare(`UPDATE submissions SET status='hidden'
     WHERE id=? AND status='active' AND (?=1 OR (user_github_id=? AND
       NOT EXISTS (SELECT 1 FROM app_state WHERE key='unlocked_at'))) RETURNING r2_key`)
     .bind(c.req.param('id'), Number(user.isAdmin), user.github_id).first<{ r2_key: string }>()
-  if (!row) throw new HTTPException(403, { message: '无权移除这份档案，或档案已移除' })
+  if (!row) throw new HTTPException(403, { message: '无权移除这条投稿，或投稿已移除' })
   await privateStorage(c.env).delete(row.r2_key).catch(() => {})
   return c.json({ ok: true })
 })

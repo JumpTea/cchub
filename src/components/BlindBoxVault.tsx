@@ -46,12 +46,12 @@ function UploadModal({ mine, close, done, unlocked }: {
       done()
     } catch (err) { setError(errorText(err)) } finally { setBusy(false) }
   }
-  return <Modal title="投递盲盒档案" label="VAULT / NEW FILE" close={close} busy={busy} variant="upload-modal">
+  return <Modal title="塞一张小c女装照" label="SUBMISSIONS / UPLOAD" close={close} busy={busy} variant="upload-modal">
     <form onSubmit={submit}>
-      <div className="upload-hint"><span>{unlocked ? '投递后立即公开' : '图片在 100K 前仅管理员可预览'}</span>
-        <b>已投 {mine} / {MAX_SUBMISSIONS} 份</b>
+      <div className="upload-hint"><span>{unlocked ? '提交后直接公开进榜' : '照片锁在服务器，100K 前仅管理员可审核'}</span>
+        <b>已塞 {mine} / {MAX_SUBMISSIONS} 张</b>
       </div>
-      {full ? <p className="note">已达到投递上限。{!unlocked && '可先移除自己的一份档案再投递。'}</p> : <>
+      {full ? <p className="note">你已经塞满 {MAX_SUBMISSIONS} 张啦！{!unlocked && '可以先删掉自己的一张再重新传。'}</p> : <>
         <div className={`dropzone ${dragging ? 'dragging' : ''}`} onDragOver={e => { e.preventDefault(); setDragging(true) }}
           onDragLeave={() => setDragging(false)} onDrop={e => { e.preventDefault(); setDragging(false); choose(e.dataTransfer.files[0]) }}>
           <input type="file" ref={input} aria-label="选择图片" accept={IMAGE_TYPES.join(',')} className="sr-only"
@@ -63,18 +63,18 @@ function UploadModal({ mine, close, done, unlocked }: {
           </button>
           {file && <button type="button" className="icon-btn clear-file" aria-label="移除预览" onClick={() => choose()}><X size={16} /></button>}
         </div>
-        <label className="field">档案代号<input name="codename" placeholder="例如，黑曜石计划" required minLength={2} maxLength={32} /></label>
-        <label className="field"><span>档案说明 <small>{caption.length} / 120</small></span>
-          <textarea name="caption" placeholder="给未来开盒的人留一句话…" required minLength={2} maxLength={120}
+        <label className="field">起个名<input name="codename" placeholder="例如：水手服战神、双马尾小c" required minLength={2} maxLength={32} /></label>
+        <label className="field"><span>整句活 <small>{caption.length} / 120</small></span>
+          <textarea name="caption" placeholder="给未来 100K 开奖的围观群众留句整活文案…" required minLength={2} maxLength={120}
             value={caption} onChange={e => setCaption(e.currentTarget.value)} />
         </label>
-        <fieldset className="style-tags"><legend>风格标签</legend>
+        <fieldset className="style-tags"><legend>啥风格</legend>
           <div>{STYLE_TAGS.map(style => <button type="button" aria-pressed={tag === style}
             key={style} onClick={() => setTag(style)}>{tag === style && <Check size={12} />}{style}</button>)}</div>
         </fieldset>
-        <p className="fine-print">代号和说明会立即公开。请仅投递已获授权的作品，先移除隐私信息和照片定位。</p>
+        <p className="fine-print">名字、整活文案和你的头像会立刻公开，照片在 100K 前严格保密。请只传有权分享的图片，并先清掉定位等隐私信息。</p>
         {error && <p className="error" role="alert">{error}</p>}
-        <button className="primary w-full" disabled={!file || busy}><UploadCloud size={18} />{busy ? '投递中…' : '确认投递'}</button>
+        <button className="primary w-full" disabled={!file || busy}><UploadCloud size={18} />{busy ? '正在塞进去…' : '确认塞进去'}</button>
       </>}
     </form>
   </Modal>
@@ -135,21 +135,23 @@ export function BlindBoxVault({ user, preview, unlocked, remaining, login, notif
     else setZoom(item)
   }
   return <section id="vault" className="block-section">
-    <SectionTitle title={open || previewing ? '100K 排行榜' : '盲盒档案库'} label={open || previewing ? 'LEADERBOARD' : 'BLIND BOX VAULT'}>
-      <button className="primary submit-launch" onClick={startUpload}><Plus size={18} /> 投递盲盒档案</button>
+    <SectionTitle title={open || previewing ? '小c 女装排行榜' : '小c 女装征集处（100K 开奖）'} label={open || previewing ? 'LEADERBOARD' : 'DRESS SUBMISSIONS'}>
+      <button className="primary submit-launch" onClick={startUpload}><Plus size={18} /> 塞一张小c女装照</button>
     </SectionTitle>
-    {previewing && <div className="admin-warning"><ShieldAlert size={18} /> ADMIN PREVIEW: UNLOCKED <span>仅管理员可见 · 投票未开启</span></div>}
+    {previewing && <div className="admin-warning"><ShieldAlert size={18} /> ADMIN PREVIEW: UNLOCKED <span>仅管理员可见 · 点赞未开启</span></div>}
     <div className="vault-summary">
-      <span className="state-chip">{open ? <LockKeyholeOpen size={14} /> : <LockKeyhole size={14} />}{open ? '永久解锁' : '封印中'}</span>
-      <span>{open ? '按点赞数实时排名' : <>还差 <b>{number(remaining)}</b> 颗 Star 解锁</>}</span>
-      <span>共 {data?.total ?? '—'} 份档案</span>
-      {user && <span>已投 {mine} / {MAX_SUBMISSIONS} 份</span>}
+      <span className="state-chip">{open ? <LockKeyholeOpen size={14} /> : <LockKeyhole size={14} />}{open ? '100K 已开奖' : '100K 开奖'}</span>
+      <span>{open ? '全站点赞实时排榜' : <>还差 <b>{number(remaining)}</b> 颗 Star 开奖</>}</span>
+      <span>已征集 {data?.total ?? '—'} 张</span>
+      {user && <span>你已塞了 {mine} / {MAX_SUBMISSIONS} 张</span>}
     </div>
     {!data ? <Pending failed={failed} retry={refresh} /> : !items.length ?
       <div className="panel vacant">
         <div className="file-icon" aria-hidden="true"><div /><div /><div>{open ? <Trophy /> : <LockKeyhole />}</div></div>
-        <div><h3>首份档案，等你投递</h3><p>{open ? '上传一份作品，开启排行榜。' : '先公开代号和风格，图片等到 100K 再见分晓。'}</p></div>
-        <span className="vacant-stamp mono">{open ? 'UNLOCKED' : 'SEALED · 100K'}</span>
+        <div><h3>还没有人投稿，第一张你来塞？</h3>
+          <p>{open ? '上传一张小c女装照，直接冲上排行榜！' : '标题、风格和投稿人会立刻展示；照片锁在服务器里，破 100K 全站开奖、一起点赞排榜！'}</p>
+        </div>
+        <span className="vacant-stamp mono">{open ? 'UNLOCKED' : '100K LOCKED'}</span>
       </div> : <>
         <div className="dossiers">
           {items.map((item, index) =>
@@ -168,7 +170,7 @@ export function BlindBoxVault({ user, preview, unlocked, remaining, login, notif
                   <Avatar name={item.user_login} src={item.user_avatar} size={25} />
                   <span>{'@' + item.user_login}</span>
                   {!item.locked && <button className="like" disabled={!open || !!liking}
-                    title={open ? '点赞或取消点赞' : '预览不开放投票'} onClick={() => like(item)} aria-pressed={item.liked_by_me}>
+                    title={open ? '点赞或取消点赞' : '预览不开放点赞'} onClick={() => like(item)} aria-pressed={item.liked_by_me}>
                     <Heart size={16} fill={item.liked_by_me ? 'currentColor' : 'none'} /> {number(item.likes_count)}
                   </button>}
                   {item.can_delete && <RemoveButton label={item.codename} path={`/submissions/${item.id}`} notify={notify} done={changed} />}
@@ -176,13 +178,13 @@ export function BlindBoxVault({ user, preview, unlocked, remaining, login, notif
               </div>
             </article>)}
         </div>
-        <Pages page={page} pages={pages} label="盲盒分页" setPage={next => {
+        <Pages page={page} pages={pages} label="女装投稿分页" setPage={next => {
           setPage(next)
           document.getElementById('vault')?.scrollIntoView({ block: 'start' })
         }} />
       </>}
     {upload && user && <UploadModal mine={full ? MAX_SUBMISSIONS : mine} unlocked={open} close={() => setUpload(false)}
-      done={() => { setUpload(false); setPage(0); changed(); notify(open ? '档案已公开' : '档案已封存，100K 见！') }} />}
+      done={() => { setUpload(false); setPage(0); changed(); notify(open ? '投稿成功，已进排行榜！' : '塞进去了！照片已锁好，100K 见分晓！') }} />}
     {visibleImage?.image_url && <Modal title={visibleImage.codename} variant="lightbox" close={() => setZoom(undefined)}>
       <img src={visibleImage.image_url} alt={visibleImage.codename} /><p>{visibleImage.caption}</p>
     </Modal>}

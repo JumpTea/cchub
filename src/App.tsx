@@ -6,11 +6,15 @@ import { Navigation, AdminDrawer, AuthModal } from './components/Navigation'
 import { DynamicBackground, type BackgroundMode } from './components/DynamicBackground'
 import { EntryGateModal, useEntryGate } from './components/EntryGateModal'
 import { Hero } from './components/Hero'
+import { ScrollCue } from './components/ScrollCue'
 import { Playground } from './components/Playground'
+import { TuiCelebration } from './components/TuiCelebration'
 import { BlindBoxVault } from './components/BlindBoxVault'
 import { FlagWall } from './components/FlagWall'
 import { ContributorsWall } from './components/ContributorsWall'
 import { Footer } from './components/Footer'
+
+const tuiMilestoneKey = 'cchub_tui_10k_celebrated'
 
 function initialMode(): BackgroundMode {
   try {
@@ -27,13 +31,31 @@ export function App() {
   const [popup, setPopup] = useState<'auth' | 'admin' | null>(null)
   const [version, setVersion] = useState(0)
   const [previewAs, setPreviewAs] = useState('')
+  const [tui, setTui] = useState<{ preview: boolean; run: number }>()
+  const celebrated = useRef(false)
   const [toast, setToast] = useState<{ text: string; error: boolean }>()
   const timer = useRef<number | undefined>(undefined)
   const auth = useFeed<AuthInfo>('/auth/me', 90_000)
   const hub = useFeed<HubStatus>('/status', 60_000)
   const status = hub.data ?? initialStatus
+  const { side } = status
+  const tuiReached = side.source !== 'fallback' && side.stars >= side.target
   const user = auth.data?.user ?? null
   const preview = !!(user?.isAdmin && user.github_id === previewAs && !status.unlocked)
+
+  const celebrateTui = useCallback((preview: boolean) => {
+    setTui(current => ({ preview, run: (current?.run ?? 0) + 1 }))
+  }, [])
+  const closeTui = useCallback(() => setTui(undefined), [])
+  useEffect(() => {
+    if (locked || !tuiReached || tui || celebrated.current) return
+    celebrated.current = true
+    try {
+      if (localStorage.getItem(tuiMilestoneKey) === '1') return
+      localStorage.setItem(tuiMilestoneKey, '1')
+    } catch { /* Keep the once-per-visit guard when storage is unavailable. */ }
+    celebrateTui(false)
+  }, [locked, tuiReached, tui, celebrateTui])
 
   const notify = useCallback((text: string, error = false) => {
     window.clearTimeout(timer.current)
@@ -68,21 +90,26 @@ export function App() {
         admin={() => setPopup('admin')} offline={hub.failed} />
       <main className="wrap">
         <Hero status={status} />
-        <Playground status={status} poke={poke} pressure={pressure} refresh={hub.refresh} failed={hub.failed} />
+        {!locked && !toast && <ScrollCue />}
+        <Playground status={status} poke={poke} pressure={pressure} refresh={hub.refresh} failed={hub.failed}
+          onCelebrateTui={() => celebrateTui(false)} />
         <BlindBoxVault key={user?.github_id ?? 'anonymous'} user={user} login={login} notify={notify} unlocked={status.unlocked}
           preview={preview} remaining={status.forecast.remaining} changed={changed} version={version} />
         <FlagWall user={user} login={login} notify={notify} />
         <ContributorsWall project={status.projectRepo} />
       </main>
-      <Footer target={status.targetRepo} hit={pressure.hit} replayGate={gate.replay} />
+      <Footer target={status.targetRepo} hit={pressure.hit} replayGate={button => { closeTui(); gate.replay(button) }} />
       {popup === 'auth' && <AuthModal dev={!!auth.data?.devMockEnabled} close={() => setPopup(null)}
         onLogin={me => { auth.replace(me); setPopup(null); notify(`已登录 · ${me.user?.login}`) }} />}
       {popup === 'admin' && user?.isAdmin && <AdminDrawer close={() => setPopup(null)} preview={preview} notify={notify}
+        onPreviewTuiCelebration={() => celebrateTui(true)}
         unlocked={status.unlocked} toggle={val => setPreviewAs(val ? user.github_id : '')} changed={changed} />}
       <div aria-live="polite" className="toast-wrap">{toast && <div className={`toast panel ${toast.error ? 'error' : ''}`}>
         {toast.error ? <CircleAlert size={18} /> : <Info size={18} />} {toast.text}
         <button aria-label="关闭提示" className="icon-btn" onClick={() => setToast(undefined)}><X size={15} /></button>
       </div>}</div>
     </div>
+    <TuiCelebration key={tui?.run} open={!!tui && !locked} preview={tui?.preview} onClose={closeTui}
+      stars={side.stars} target={side.target} sideRepo={status.sideRepo} />
   </>
 }

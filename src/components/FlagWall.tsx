@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { FlagTriangleRight, Send } from 'lucide-react'
+import { MessageSquare, Send } from 'lucide-react'
 import { errorText, post, time, usePage, type Notice } from '../lib'
 import type { FlagList, User } from '../shared'
 import { Avatar, Pages, Pending, SectionTitle } from './UI'
@@ -17,25 +17,25 @@ export function FlagWall({ user, login, notify }: { user: User | null; login: ()
     try {
       await post('/flags', { content })
       setContent('')
-      notify('白纸黑字，等你兑现！')
+      notify('留言已上墙！')
       if (page) setPage(0)
       else await refresh()
     } catch (err) { notify(errorText(err), true) } finally { setBusy(false) }
   }
   return <section className="block-section" id="flags">
-    <SectionTitle title="立 Flag 签字墙" label="FLAG WALL">
-      <span className="small-count mono">{data?.total ?? '—'} FLAGS</span>
+    <SectionTitle title="留言墙" label="MESSAGE WALL">
+      <span className="small-count mono">{data?.total ?? '—'} MESSAGES</span>
     </SectionTitle>
     <div className="panel wall">
       <form className="flag-form" onSubmit={submit}>
-        {user ? <Avatar size={38} src={user.avatar_url} name={user.login} /> : <FlagTriangleRight className="flag-icon" />}
+        {user ? <Avatar size={38} src={user.avatar_url} name={user.login} /> : <MessageSquare className="flag-icon" />}
         <input value={content} onChange={e => setContent(e.currentTarget.value)} maxLength={140} minLength={2} required={!!user}
-          aria-label="我的 Flag" placeholder="如果小c真的穿了，我就…" />
+          aria-label="写条留言" placeholder="如果小c真的穿了，我就…" />
         <span className="mono">{content.length}/140</span>
-        <button className="primary" disabled={busy}><Send size={15}/>{busy ? '提交中' : user ? '立个 Flag' : '登录立 Flag'}</button>
+        <button className="primary" disabled={busy}><Send size={15}/>{busy ? '提交中' : user ? '发条留言' : '登录留言'}</button>
       </form>
       {!data ? <Pending failed={failed} retry={refresh} /> : !data.flags.length ?
-        <p className="empty-note">还没有人立 Flag，第一面旗子交给你了。</p> :
+        <p className="empty-note">还没有人留言，第一条交给你了。</p> :
         <div className="flag-grid">{data.flags.map(flag => <article className="flag" key={flag.id}>
           <div className="post-meta">
             <Avatar size={29} src={flag.user_avatar} name={flag.user_login} />
@@ -45,7 +45,7 @@ export function FlagWall({ user, login, notify }: { user: User | null; login: ()
           </div>
           <p>{flag.content}</p>
         </article>)}</div>}
-      <Pages page={page} pages={pages} label="签字墙分页" setPage={next => {
+      <Pages page={page} pages={pages} label="留言墙分页" setPage={next => {
         setPage(next)
         document.getElementById('flags')?.scrollIntoView({ block: 'start' })
       }} />
